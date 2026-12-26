@@ -8,48 +8,68 @@
     },
     "id": "local.pulsoid-hud",
     "name": "Pulsoid HUD",
-    "version": "v1.0.0",
+    "version": "v1.2.0",
     "developer": "local",
-    "description": "Tvuj tep z Pulsoid widgetu primo ve hre.",
+    "description": "Your heart rate from a Pulsoid widget, always on screen.",
     "settings": {
         "widget-url": {
             "type": "string",
             "name": "Pulsoid widget link",
-            "description": "https://pulsoid.net/widget/view/... (nikomu ho neukazuj)",
-            "default": ""
+            "default": "",
+            "description": "https://pulsoid.net/widget/view/... (keep it private)"
         },
-        "position": {
+        "placement": {
             "type": "string",
-            "name": "Umisteni",
-            "default": "Vlevo nahore",
+            "name": "Position",
+            "default": "Top Left",
             "one-of": [
-                "Vlevo nahore", "Nahore uprostred", "Vpravo nahore",
-                "Vlevo uprostred", "Vpravo uprostred",
-                "Vlevo dole", "Dole uprostred", "Vpravo dole"
+                "Top Left",
+                "Top Center",
+                "Top Right",
+                "Middle Left",
+                "Middle Right",
+                "Bottom Left",
+                "Bottom Center",
+                "Bottom Right"
             ]
         },
         "offset-x": {
             "type": "int",
-            "name": "Odsazeni X",
-            "description": "Od leveho/praveho kraje dovnitr. U stredu posouva doprava (minus doleva).",
+            "name": "Offset X",
             "default": 10,
             "min": -600,
-            "max": 600
+            "max": 600,
+            "description": "Inward from the left/right edge. In the center it moves right (negative = left)."
         },
         "offset-y": {
             "type": "int",
-            "name": "Odsazeni Y",
-            "description": "Od horniho/dolniho kraje dovnitr. U stredu posouva dolu (minus nahoru).",
+            "name": "Offset Y",
             "default": 10,
             "min": -400,
-            "max": 400
+            "max": 400,
+            "description": "Inward from the top/bottom edge. In the middle it moves down (negative = up)."
         },
         "scale": {
             "type": "float",
-            "name": "Velikost",
+            "name": "Size",
             "default": 0.5,
             "min": 0.2,
             "max": 2.0
+        },
+        "orange-from": {
+            "type": "int",
+            "name": "Orange from (BPM)",
+            "default": 100,
+            "min": 40,
+            "max": 250,
+            "description": "Below this value the heart rate is green."
+        },
+        "red-from": {
+            "type": "int",
+            "name": "Red from (BPM)",
+            "default": 140,
+            "min": 40,
+            "max": 250
         }
     }
 }
