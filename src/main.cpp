@@ -1,11 +1,12 @@
 #include <Geode/Geode.hpp>
-#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/loader/GameEvent.hpp>
+#include <Geode/ui/OverlayManager.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/web.hpp>
 
 using namespace geode::prelude;
 
-// Bere cely link i samotne ID widgetu.
+// Accepts the full link or just the widget ID.
 static std::string widgetId() {
     auto url = Mod::get()->getSettingValue<std::string>("widget-url");
     auto pos = url.find("/widget/view/");
@@ -38,7 +39,6 @@ public:
     bool init() override {
         if (!CCNode::init()) return false;
         m_label = CCLabelBMFont::create("-- BPM", "bigFont.fnt");
-        m_label->setColor({255, 80, 80});
         this->addChild(m_label);
         this->layout();
         this->schedule(schedule_selector(HeartHud::tick), 1.f);
@@ -47,7 +47,7 @@ public:
     }
 
     void layout() {
-        auto where = Mod::get()->getSettingValue<std::string>("position");
+        auto where = Mod::get()->getSettingValue<std::string>("placement");
         auto x = static_cast<float>(Mod::get()->getSettingValue<int64_t>("offset-x"));
         auto y = static_cast<float>(Mod::get()->getSettingValue<int64_t>("offset-y"));
         auto scale = static_cast<float>(Mod::get()->getSettingValue<double>("scale"));
@@ -56,17 +56,17 @@ public:
         CCPoint anchor{0.5f, 0.5f};
         CCPoint pos{win.width / 2 + x, win.height / 2 - y};
 
-        if (where.starts_with("Vlevo")) {
+        if (where.ends_with("Left")) {
             anchor.x = 0.f;
             pos.x = x;
-        } else if (where.starts_with("Vpravo")) {
+        } else if (where.ends_with("Right")) {
             anchor.x = 1.f;
             pos.x = win.width - x;
         }
-        if (where.ends_with("nahore") || where.starts_with("Nahore")) {
+        if (where.starts_with("Top")) {
             anchor.y = 1.f;
             pos.y = win.height - y;
-        } else if (where.ends_with("dole") || where.starts_with("Dole")) {
+        } else if (where.starts_with("Bottom")) {
             anchor.y = 0.f;
             pos.y = y;
         }
@@ -76,8 +76,16 @@ public:
         m_label->setPosition(pos);
     }
 
-    void show(std::string const& text) {
+    // Messages are white, the heart rate is colored by zone.
+    void show(std::string const& text, ccColor3B color = {255, 255, 255}) {
         m_label->setString(text.c_str());
+        m_label->setColor(color);
+    }
+
+    static ccColor3B zoneColor(int64_t bpm) {
+        if (bpm >= Mod::get()->getSettingValue<int64_t>("red-from")) return {255, 60, 60};
+        if (bpm >= Mod::get()->getSettingValue<int64_t>("orange-from")) return {255, 160, 0};
+        return {80, 255, 80};
     }
 
     void tick(float) {
@@ -90,7 +98,7 @@ public:
             m_token.clear();
             m_wait = 0;
         }
-        if (m_id.empty()) return this->show("Vloz Pulsoid link");
+        if (m_id.empty()) return this->show("Paste Pulsoid link");
 
         if (m_wait > 0) {
             --m_wait;
@@ -102,7 +110,7 @@ public:
         else this->fetchRate();
     }
 
-    // Widget link -> token pro cteni. Neoficialni endpoint, ktery pouziva sam widget.
+    // Widget link -> read token. Unofficial endpoint used by the widget itself.
     void fetchToken() {
         auto body = matjson::makeObject({
             {"jsonrpc", "2.0"},
@@ -127,8 +135,8 @@ public:
                     }
                 }
             }
-            log::warn("getWidget selhal, HTTP {}", res.code());
-            this->show("Chyba linku " + std::to_string(res.code()));
+            log::warn("getWidget failed, HTTP {}", res.code());
+            this->show("Link error " + std::to_string(res.code()));
             m_wait = 10;
         });
     }
@@ -148,23 +156,23 @@ public:
                 auto measured = json["measured_at"].asInt();
                 if (bpm.isErr() || measured.isErr()) return this->show("-- BPM");
 
-                // Kdyz se mereni 15 s nemeni, hodinky nejspis neposilaji data.
+                // No new measurement for 15 s: the watch is probably not sending.
                 int64_t stamp = measured.unwrap();
                 m_staleSeconds = stamp == m_lastMeasured ? m_staleSeconds + 1 : 0;
                 m_lastMeasured = stamp;
 
                 if (m_staleSeconds >= 15) return this->show("-- BPM");
-                return this->show(std::to_string(bpm.unwrap()) + " BPM");
+                return this->show(std::to_string(bpm.unwrap()) + " BPM", zoneColor(bpm.unwrap()));
             }
 
-            log::warn("heart_rate selhal, HTTP {}", res.code());
+            log::warn("heart_rate failed, HTTP {}", res.code());
             if (res.code() == 401 || res.code() == 403) {
                 m_token.clear();
                 m_wait = 5;
-                this->show("Token odmitnut " + std::to_string(res.code()));
+                this->show("Token rejected " + std::to_string(res.code()));
             } else if (res.code() == 412) {
                 m_wait = 3;
-                this->show("Zadna data");
+                this->show("No data");
             } else {
                 m_wait = 5;
                 this->show("-- BPM");
@@ -173,14 +181,13 @@ public:
     }
 };
 
-class $modify(PlayLayer) {
-        bool init(GJGameLevel* level, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, dontCreateObjects)) return false;
-
-        if (auto hud = HeartHud::create()) {
-            hud->setID("heart-hud"_spr);
-            m_uiLayer->addChild(hud, 1000);
-        }
-        return true;
+// OverlayManager is drawn above every scene and is not paused with the level.
+// Geode clears it on texture reload, so the HUD is added after each load.
+$on_game(TexturesLoaded) {
+    auto overlay = OverlayManager::get();
+    overlay->removeChildByID("heart-hud"_spr);
+    if (auto hud = HeartHud::create()) {
+        hud->setID("heart-hud"_spr);
+        overlay->addChild(hud, 1000);
     }
-};
+}
