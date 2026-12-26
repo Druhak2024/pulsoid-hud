@@ -1,0 +1,55 @@
+{
+    "geode": "6.2.0",
+    "gd": {
+        "win": "2.2091",
+        "mac": "2.2091",
+        "android": "2.2091",
+        "ios": "2.2091"
+    },
+    "id": "local.pulsoid-hud",
+    "name": "Pulsoid HUD",
+    "version": "v1.0.0",
+    "developer": "local",
+    "description": "Tvuj tep z Pulsoid widgetu primo ve hre.",
+    "settings": {
+        "widget-url": {
+            "type": "string",
+            "name": "Pulsoid widget link",
+            "description": "https://pulsoid.net/widget/view/... (nikomu ho neukazuj)",
+            "default": ""
+        },
+        "position": {
+            "type": "string",
+            "name": "Umisteni",
+            "default": "Vlevo nahore",
+            "one-of": [
+                "Vlevo nahore", "Nahore uprostred", "Vpravo nahore",
+                "Vlevo uprostred", "Vpravo uprostred",
+                "Vlevo dole", "Dole uprostred", "Vpravo dole"
+            ]
+        },
+        "offset-x": {
+            "type": "int",
+            "name": "Odsazeni X",
+            "description": "Od leveho/praveho kraje dovnitr. U stredu posouva doprava (minus doleva).",
+            "default": 10,
+            "min": -600,
+            "max": 600
+        },
+        "offset-y": {
+            "type": "int",
+            "name": "Odsazeni Y",
+            "description": "Od horniho/dolniho kraje dovnitr. U stredu posouva dolu (minus nahoru).",
+            "default": 10,
+            "min": -400,
+            "max": 400
+        },
+        "scale": {
+            "type": "float",
+            "name": "Velikost",
+            "default": 0.5,
+            "min": 0.2,
+            "max": 2.0
+        }
+    }
+}
